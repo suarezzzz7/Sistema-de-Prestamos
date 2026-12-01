@@ -1,0 +1,11 @@
+# Ajustes de MariaDB para un servidor pequeño (sirve tanto con 1 GB como con 6 GB de memoria).
+[mysqld]
+character-set-server = utf8mb4
+collation-server     = utf8mb4_unicode_ci
+default-time-zone    = '-05:00'
+sql_mode             = STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+innodb_buffer_pool_size = 128M
+innodb_log_file_size    = 48M
+max_connections         = 40
+performance_schema      = OFF
+skip-name-resolve

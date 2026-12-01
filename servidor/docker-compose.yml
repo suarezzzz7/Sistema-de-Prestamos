@@ -1,0 +1,67 @@
+# Sistema de Préstamos en el servidor de Oracle Cloud.
+#   db       MariaDB con la base prestamos_familiar. Sin puerto hacia afuera.
+#   backend  la app (API + web). Sin puerto hacia afuera: solo Caddy le habla.
+#   caddy    la puerta de entrada: pone el candado HTTPS (Let's Encrypt) y reenvía al backend.
+# Las claves están en el archivo .env (lo crea instalar.sh; nunca se sube a ningún lado).
+name: prestamos
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${CLAVE_ROOT_DB:?falta CLAVE_ROOT_DB en .env}
+      MARIADB_DATABASE: prestamos_familiar
+      TZ: America/Lima
+    volumes:
+      - datos_db:/var/lib/mysql
+      - ./mariadb.cnf:/etc/mysql/conf.d/prestamos.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    networks: [interna]
+
+  backend:
+    build:
+      context: ..
+      dockerfile: servidor/Dockerfile
+    image: prestamos-backend:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PRESTAMOS_DB_URL: jdbc:mariadb://db:3306/prestamos_familiar
+      PRESTAMOS_DB_USER: prestamos_app
+      PRESTAMOS_DB_PASSWORD: ${CLAVE_APP_DB:?falta CLAVE_APP_DB en .env}
+      PRESTAMOS_JWT_SECRET: ${JWT_SECRETO:?falta JWT_SECRETO en .env}
+      PRESTAMOS_CORS: https://${DOMINIO:?falta DOMINIO en .env}
+      JAVA_TOOL_OPTIONS: -Xmx${MEMORIA_JAVA:-320m}
+    volumes:
+      - ./respaldos:/app/respaldos:ro
+    networks: [interna]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_datos:/data
+      - caddy_config:/config
+    networks: [interna]
+
+volumes:
+  datos_db:
+  caddy_datos:
+  caddy_config:
+
+networks:
+  interna:

@@ -1,0 +1,11 @@
+**/node_modules
+**/target
+frontend/dist
+**/*.tsbuildinfo
+respaldos
+servidor/.env
+servidor/respaldos
+_respaldo_codigo_*
+*.tgz
+*.xlsx
+_archivo

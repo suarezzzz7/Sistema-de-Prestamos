@@ -1,0 +1,38 @@
+# ---- Datos y respaldos: NUNCA al repositorio (tienen datos de la familia) ----
+respaldos/
+_respaldo*/
+_archivo/
+servidor/respaldos/
+*.tgz
+*.tar.gz
+*.xlsx
+*.log
+
+# ---- Claves y configuración local ----
+servidor/.env
+.env
+.env.*
+*.env
+.prestamos/
+*.key
+*.pem
+*.p12
+*.cnf
+!servidor/mariadb.cnf
+jwt-secreto.txt
+rclone.conf
+
+# ---- Compilados y dependencias ----
+node_modules/
+target/
+dist/
+*.tsbuildinfo
+
+# ---- Editores y sistema ----
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

@@ -1,0 +1,63 @@
+# Configuración del backend. Los valores con ${VARIABLE:defecto} se pueden
+# cambiar con variables de entorno sin tocar este archivo.
+#
+# Las claves de esta PC (usuario de la base) NO van aquí: scripts/configurar.ps1 las guarda en
+# %USERPROFILE%\.prestamos\application.yml, fuera de OneDrive, y Spring Boot las lee de ahí.
+server:
+  port: ${PRESTAMOS_PORT:8080}
+  # Escucha en la red para que los celulares entren a http://IP-DE-LA-PC:8080 (o por Tailscale).
+  address: ${PRESTAMOS_DIRECCION:0.0.0.0}
+  error:
+    # Los mensajes para el usuario los arma ManejadorErrores; nunca se devuelven detalles internos.
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  config:
+    import: optional:file:${PRESTAMOS_DATOS:${user.home}/.prestamos}/application.yml
+  application:
+    name: prestamos-backend
+  datasource:
+    url: ${PRESTAMOS_DB_URL:jdbc:mariadb://localhost:3306/prestamos_familiar}
+    username: ${PRESTAMOS_DB_USER:root}
+    password: ${PRESTAMOS_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      # Perú no tiene horario de verano: -05:00 es seguro y no requiere las tablas de zonas de MariaDB.
+      # Modo estricto igual que los scripts de la base (XAMPP viene sin STRICT).
+      connection-init-sql: >-
+        SET time_zone = '-05:00',
+        sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION',
+        NAMES utf8mb4 COLLATE utf8mb4_unicode_ci
+  jackson:
+    time-zone: America/Lima
+
+app:
+  zona-horaria: America/Lima
+  datos-dir: ${PRESTAMOS_DATOS:${user.home}/.prestamos}
+  frontend-dir: ${PRESTAMOS_FRONTEND:../frontend/dist}
+  respaldos-dir: ${PRESTAMOS_RESPALDOS:../respaldos}
+  jwt:
+    # Si no se define PRESTAMOS_JWT_SECRET, se genera uno aleatorio en {datos-dir}/jwt-secreto.txt.
+    secret: ${PRESTAMOS_JWT_SECRET:}
+  cors:
+    # Orígenes del frontend React (Vite usa 5173, Create React App 3000).
+    # Solo hace falta para el modo desarrollo (npm run dev); en uso normal la app sale del mismo puerto.
+    origenes: ${PRESTAMOS_CORS:http://localhost:5173}
+  seguridad:
+    max-intentos-fallidos: 5
+    minutos-bloqueo: 15
+    # Intentos fallidos permitidos desde una misma IP cada 15 minutos (contra quien prueba claves).
+    max-fallos-por-ip: 30
+  devengo:
+    # Cada día a las 00:05 hora de Lima se generan los intereses de los meses que empiezan.
+    cron: "0 5 0 * * *"
+    al-iniciar: true
+
+# Documentación de la API: apagada por defecto. Para verla: set PRESTAMOS_SWAGGER=true
+springdoc:
+  api-docs:
+    enabled: ${PRESTAMOS_SWAGGER:false}
+  swagger-ui:
+    enabled: ${PRESTAMOS_SWAGGER:false}
+    path: /swagger-ui.html

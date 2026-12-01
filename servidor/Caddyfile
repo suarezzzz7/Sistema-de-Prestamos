@@ -1,0 +1,15 @@
+# Caddy saca solo el certificado HTTPS de Let's Encrypt para el dominio de .env
+# (p. ej. prestamos-familia.duckdns.org) y lo renueva antes de que venza.
+{$DOMINIO} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Igual que SecurityConfig.CSP en el backend: solo scripts de este mismo sitio.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	# Caddy reemplaza cualquier X-Forwarded-For que mande el navegador por la IP real.
+	reverse_proxy backend:8080
+}
