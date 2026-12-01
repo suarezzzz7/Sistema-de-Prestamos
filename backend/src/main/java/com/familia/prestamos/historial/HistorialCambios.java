@@ -137,6 +137,8 @@ public class HistorialCambios {
                       + " al " + tasa(num(d, "tasa_nueva")) + motivo(d)
                     : "Préstamo nuevo por refinanciamiento del #" + texto(d, "id_prestamo_original") + motivo(d);
             case "DEVOLVER_EXCEDENTE" -> "Devolvió al cliente " + dinero(num(d, "monto")) + " que pagó de más" + motivo(d);
+            case "CAPITALIZAR_INTERES_SOCIO" -> nn(texto(d, "socio")) + ": " + dinero(num(d, "monto"))
+                    + " de interés pendiente pasó a su capital (refinanciamiento del #" + texto(d, "id_prestamo_original") + ")";
             case "CERRAR_SESIONES" -> "Cerró la sesión en todos sus dispositivos";
             case "CREAR_CLIENTE" -> "Registró al cliente " + nn(texto(d, "nombres"));
             case "EDITAR_CLIENTE" -> "Editó los datos del cliente " + nn(clienteEditado);

@@ -108,6 +108,8 @@ export function Cuentas() {
                     </small>
                   ) : o.estado === 'PENDIENTE' ? (
                     <small>Pendiente</small>
+                  ) : o.capitalizadoEnPrestamo ? (
+                    <small>{fecha(o.fechaLiquidacion)}: pasó a capital en el #{o.capitalizadoEnPrestamo}</small>
                   ) : (
                     <small>{fecha(o.fechaLiquidacion)}</small>
                   )}

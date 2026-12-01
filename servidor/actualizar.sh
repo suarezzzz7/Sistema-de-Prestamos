@@ -8,7 +8,7 @@
 # temporal en Docker (se crea y se borra sola; nunca toca la base real). Si una prueba falla, no se
 # actualiza nada y el sistema sigue con la versión anterior. Para saltarlas (solo en una emergencia):
 #   sudo bash actualizar.sh --sin-pruebas            (o con la ruta del paquete: actualizar.sh RUTA --sin-pruebas)
-# Además aplica database_v2/06_mejoras_auditoria.sql (se puede repetir sin problema).
+# Además aplica database_v2/06_mejoras_auditoria.sql y 07_interes_socios_refinanciado.sql, en ese orden (se pueden repetir).
 # =====================================================================
 set -euo pipefail
 PAQUETE="/home/${SUDO_USER:-ubuntu}/prestamos-servidor.tar.gz"
@@ -64,9 +64,11 @@ else
 fi
 echo "==> Compilando la imagen nueva"
 docker compose build backend
-echo "==> Actualizando la base (06_mejoras_auditoria.sql, se puede repetir)"
-docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --default-character-set=utf8mb4' \
-  < "$RAIZ/database_v2/06_mejoras_auditoria.sql"
+echo "==> Actualizando la base (06 y 07, en ese orden; se pueden repetir)"
+for s in 06_mejoras_auditoria.sql 07_interes_socios_refinanciado.sql; do
+  docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --default-character-set=utf8mb4' \
+    < "$RAIZ/database_v2/$s"
+done
 echo "==> Reiniciando"
 docker compose up -d
 docker image prune -f >/dev/null

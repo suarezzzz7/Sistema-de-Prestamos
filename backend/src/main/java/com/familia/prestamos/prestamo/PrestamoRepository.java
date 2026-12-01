@@ -153,7 +153,8 @@ public class PrestamoRepository {
 
     private static final String REFI = """
             SELECT r.id_refinanciamiento, r.id_prestamo_original, r.id_prestamo_nuevo, r.id_pago_cierre, r.fecha,
-                   r.capital_anterior, r.interes_capitalizado, r.monto_adicional, r.tasa_anterior, r.tasa_nueva,
+                   r.capital_anterior, r.interes_capitalizado, r.monto_adicional, r.interes_socios_capitalizado,
+                   r.tasa_anterior, r.tasa_nueva,
                    r.motivo, u.codigo AS usuario, r.fecha_registro
               FROM refinanciamiento r JOIN usuario u ON u.id_usuario = r.id_usuario""";
     private static final DataClassRowMapper<Refinanciamiento> REFI_MAPPER = new DataClassRowMapper<>(Refinanciamiento.class);
@@ -166,6 +167,27 @@ public class PrestamoRepository {
     /** El refinanciamiento del que nació este préstamo (si lo hubo). */
     public Optional<Refinanciamiento> vieneDe(long idPrestamo) {
         return jdbc.query(REFI + " WHERE r.id_prestamo_nuevo = ?", REFI_MAPPER, idPrestamo).stream().findFirst();
+    }
+
+    /** v2.5: interés de socios capitalizado en ese refinanciamiento, por socio. */
+    public List<InteresSocioCapitalizado> interesSociosCapitalizado(long idRefinanciamiento) {
+        return jdbc.query("""
+                SELECT u.codigo AS socio_codigo, CONCAT(u.nombres, ' ', u.apellidos) AS socio_nombre, SUM(o.monto) AS monto
+                  FROM obligacion_socio o JOIN fondeo_socio f ON f.id_fondeo = o.id_fondeo
+                  JOIN usuario u ON u.id_usuario = f.id_socio
+                 WHERE o.id_refinanciamiento_capitaliza = ?
+                 GROUP BY u.codigo, u.nombres, u.apellidos ORDER BY u.codigo""",
+                new DataClassRowMapper<>(InteresSocioCapitalizado.class), idRefinanciamiento);
+    }
+
+    /** v2.5: interés que el titular aún debe a cada socio del préstamo (deudas INTERES_MENSUAL pendientes), por id_fondeo. */
+    public Map<Long, BigDecimal> interesPendienteSocios(long idPrestamo) {
+        Map<Long, BigDecimal> m = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT o.id_fondeo, SUM(o.monto) FROM obligacion_socio o JOIN fondeo_socio f ON f.id_fondeo = o.id_fondeo
+                 WHERE f.id_prestamo = ? AND o.origen = 'INTERES_MENSUAL' AND o.estado = 'PENDIENTE'
+                 GROUP BY o.id_fondeo""", rs -> { m.put(rs.getLong(1), rs.getBigDecimal(2)); }, idPrestamo);
+        return m;
     }
 
     public boolean esPagoDeRefinanciamiento(long idPago) {

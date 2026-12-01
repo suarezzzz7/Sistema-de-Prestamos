@@ -374,7 +374,8 @@ export function HojaRefinanciar({ p, abierta, alCerrar }: Base & { p: PrestamoRe
       }}>
         <p className="aviso">
           No se borra nada: este préstamo se cierra con todo su historial y se abre uno nuevo por el saldo, con las
-          condiciones nuevas. Los socios siguen con el capital que tienen.
+          condiciones nuevas. Los socios siguen con el capital que tienen
+          {p.capitalSocios > 0 ? ' más el interés que todavía se les debe, que pasa a ser capital suyo en el préstamo nuevo (no se les paga en efectivo)' : ''}.
         </p>
         <label className="campo">
           <span>Fecha del refinanciamiento</span>

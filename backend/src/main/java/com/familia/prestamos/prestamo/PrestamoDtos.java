@@ -53,14 +53,21 @@ public final class PrestamoDtos {
     public record Obligacion(long idObligacion, long idPrestamo, String cliente, long idDeudor, String deudorCodigo,
                              long idAcreedor, String acreedorCodigo, String origen, Integer numeroPeriodo,
                              BigDecimal capitalBase, BigDecimal tasaSocio, BigDecimal monto,
-                             LocalDate fechaGeneracion, String estado, LocalDate fechaLiquidacion) {}
+                             LocalDate fechaGeneracion, String estado, LocalDate fechaLiquidacion,
+                             /** v2.5: si esta deuda de interés pasó como capital del socio a un préstamo refinanciado, cuál. */
+                             Long capitalizadoEnPrestamo) {}
 
     /** Un refinanciamiento: une el préstamo que se cerró con el que lo reemplaza (v2.3). */
     public record Refinanciamiento(long idRefinanciamiento, long idPrestamoOriginal, long idPrestamoNuevo,
                                    long idPagoCierre, LocalDate fecha, BigDecimal capitalAnterior,
                                    BigDecimal interesCapitalizado, BigDecimal montoAdicional,
+                                   /** v2.5: interés que el titular debía a los socios y pasó a su capital en el nuevo. */
+                                   BigDecimal interesSociosCapitalizado,
                                    BigDecimal tasaAnterior, BigDecimal tasaNueva, String motivo, String usuario,
                                    LocalDateTime fechaRegistro) {}
+
+    /** v2.5: por socio, el interés pendiente que pasó a su capital al refinanciar. */
+    public record InteresSocioCapitalizado(String socioCodigo, String socioNombre, BigDecimal monto) {}
 
     /** Una línea del historial de cambios (log_auditoria explicado en palabras). */
     public record Cambio(long idLog, LocalDateTime fechaHora, String usuarioCodigo, String usuarioNombre,
@@ -77,7 +84,9 @@ public final class PrestamoDtos {
                                   /** Quién registró, editó o anuló qué (solo para el administrador; vacío para los demás). */
                                   List<Cambio> cambios,
                                   /** Lo que el cliente pagó de más y lo que ya se le devolvió (v2.4). */
-                                  Excedente excedente) {}
+                                  Excedente excedente,
+                                  /** v2.5: interés de socios que pasó a capital en el refinanciamiento de/hacia este préstamo. */
+                                  List<InteresSocioCapitalizado> interesSociosCapitalizado) {}
 
     /** Excedente del préstamo: pagado de más en pagos vigentes, devuelto y lo que queda por devolver (v2.4). */
     public record Excedente(BigDecimal total, BigDecimal devuelto, BigDecimal disponible,

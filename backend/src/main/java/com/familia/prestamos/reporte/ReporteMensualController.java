@@ -118,14 +118,17 @@ public class ReporteMensualController {
                  WHERE r.fecha BETWEEN ? AND ?""" + filtroT, args(rango, t));
 
         // v2.4: lo que de verdad pasó de mano en el mes (deudas de interés marcadas como pagadas en el mes).
+        // v2.5: sin el interés que pasó a capital del socio al refinanciar (no hubo dinero de por medio).
         BigDecimal pagadoASocios = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(o.monto), 0) FROM obligacion_socio o
                   JOIN fondeo_socio f ON f.id_fondeo = o.id_fondeo JOIN prestamo p ON p.id_prestamo = f.id_prestamo
-                 WHERE o.origen = 'INTERES_MENSUAL' AND o.estado = 'LIQUIDADA' AND o.fecha_liquidacion BETWEEN ? AND ?"""
+                 WHERE o.origen = 'INTERES_MENSUAL' AND o.estado = 'LIQUIDADA' AND o.fecha_liquidacion BETWEEN ? AND ?
+                   AND o.id_refinanciamiento_capitaliza IS NULL"""
                 + filtroT, BigDecimal.class, args(rango, t));
         BigDecimal recibidoComoSocio = t == null ? BigDecimal.ZERO : jdbc.queryForObject("""
                 SELECT COALESCE(SUM(o.monto), 0) FROM obligacion_socio o JOIN fondeo_socio f ON f.id_fondeo = o.id_fondeo
                  WHERE o.origen = 'INTERES_MENSUAL' AND o.estado = 'LIQUIDADA' AND o.fecha_liquidacion BETWEEN ? AND ?
+                   AND o.id_refinanciamiento_capitaliza IS NULL
                    AND f.id_socio = ?""", BigDecimal.class, rango[0], rango[1], t);
         BigDecimal excedenteDevuelto = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(d.monto), 0) FROM devolucion_excedente d JOIN prestamo p ON p.id_prestamo = d.id_prestamo

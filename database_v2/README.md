@@ -62,5 +62,15 @@ Mejoras de la auditoría, sobre una base v2.3, sin borrar datos y se puede repet
   cada vez que se abre el formulario de pago; si llega dos veces se devuelve el mismo pago.
 * **Devolver excedente**: tabla `devolucion_excedente` (monto, fecha, motivo, usuario). No se edita ni se borra.
 
+## 07_interes_socios_refinanciado.sql (v2.5, 2026-12-01)
+Decisión de Jeremy: al **refinanciar**, el interés que el titular aún le debe a cada socio (deudas
+`INTERES_MENSUAL` PENDIENTES del préstamo original) pasa al préstamo nuevo como **capital del socio**.
+Esas deudas quedan LIQUIDADAS en la fecha del refinanciamiento y marcadas con
+`obligacion_socio.id_refinanciamiento_capitaliza` (no es dinero pagado al socio: no cuenta en
+"cobrado al titular" ni en la "Ganancia en caja"). El capital total del préstamo nuevo no cambia; solo baja
+la parte propia del titular. `refinanciamiento.interes_socios_capitalizado` guarda el total. Redefine
+`sp_refinanciar_prestamo`, `v_fondeo_saldo` y `v_obligacion_detalle`. Sobre una base v2.4, se puede repetir:
+`mysql -u root < database_v2/07_interes_socios_refinanciado.sql` (si alguna vez vuelve a correr el 06,
+corra después el 07).
 `mantenimiento/borrar_datos_prueba_2026-12-01.sql` borró una sola vez los datos de prueba del script 01
 (préstamos y clientes 1 a 8). No repetir.

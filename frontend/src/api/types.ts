@@ -183,6 +183,8 @@ export interface Obligacion {
   fechaGeneracion: string
   estado: 'PENDIENTE' | 'LIQUIDADA' | 'ANULADA'
   fechaLiquidacion: string | null
+  /** v2.5: préstamo refinanciado al que pasó esta deuda de interés como capital del socio. */
+  capitalizadoEnPrestamo: number | null
 }
 
 export interface Refinanciamiento {
@@ -194,6 +196,8 @@ export interface Refinanciamiento {
   capitalAnterior: number
   interesCapitalizado: number
   montoAdicional: number
+  /** v2.5: interés que se debía a los socios y pasó a su capital en el préstamo nuevo. */
+  interesSociosCapitalizado: number
   tasaAnterior: number
   tasaNueva: number
   motivo: string
@@ -230,6 +234,8 @@ export interface PrestamoDetalle {
   cambios: Cambio[]
   /** Lo que el cliente pagó de más y lo que ya se le devolvió (v2.4). */
   excedente: Excedente
+  /** v2.5: por socio, interés pendiente que pasó a su capital en el refinanciamiento. */
+  interesSociosCapitalizado: { socioCodigo: string; socioNombre: string; monto: number }[]
 }
 
 export interface DevolucionExcedente {

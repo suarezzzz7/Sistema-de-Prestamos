@@ -88,6 +88,9 @@ class PrestamosIntegracionTest {
             // v2.4: mejoras de la auditoría (refinanciar atómico, idempotencia, excedente, factor de mora)
             Path v24 = script.resolveSibling("06_mejoras_auditoria.sql");
             if (Files.exists(v24)) ScriptSql.ejecutar(con, v24, "prestamos_familiar", BASE_IT);
+            // v2.5: el interés pendiente de los socios pasa a su capital al refinanciar
+            Path v25 = script.resolveSibling("07_interes_socios_refinanciado.sql");
+            if (Files.exists(v25)) ScriptSql.ejecutar(con, v25, "prestamos_familiar", BASE_IT);
         }
     }
 
@@ -369,7 +372,9 @@ class PrestamosIntegracionTest {
         assertEquals(original, nuevo.get("vieneDe").get("idPrestamoOriginal").asLong());
         assertDecimal("150.00", nuevo.get("vieneDe").get("interesCapitalizado"));
         assertEquals(1, nuevo.get("socios").size());
-        assertDecimal("300.00", nuevo.get("socios").get(0).get("capitalAportado"));
+        // v2.5: sus 300 de capital + los 30 de interés del mes 1 que Roxana aún le debía (300 × 10 %)
+        assertDecimal("330.00", nuevo.get("socios").get(0).get("capitalAportado"));
+        assertDecimal("30.00", nuevo.get("vieneDe").get("interesSociosCapitalizado"));
 
         JsonNode viejo = get("/api/prestamos/" + original, roxana).json;
         assertEquals("TERMINADO", viejo.get("resumen").get("estado").asString());
@@ -477,7 +482,7 @@ class PrestamosIntegracionTest {
         assertNull(s.json.get("prestamos"));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM parametro_sistema WHERE clave = 'TASA_MORA_FACTOR' AND valor = '1'", Integer.class));
-        assertEquals("2.4", jdbc.queryForObject("SELECT valor FROM parametro_sistema WHERE clave = 'VERSION_ESQUEMA'", String.class));
+        assertEquals("2.5", jdbc.queryForObject("SELECT valor FROM parametro_sistema WHERE clave = 'VERSION_ESQUEMA'", String.class));
     }
 
     @Test @Order(16)
@@ -511,7 +516,7 @@ class PrestamosIntegracionTest {
         Respuesta ok = post("/api/prestamos/" + original + "/refinanciar", roxana, "{\"motivo\": \"Pidió más plazo\"}");
         assertEquals(201, ok.estado, ok.texto);
         assertDecimal("575.00", ok.json.get("resumen").get("capitalTotal"));   // 500 + 75 de interés
-        assertDecimal("200.00", ok.json.get("socios").get(0).get("capitalAportado"));
+        assertDecimal("230.00", ok.json.get("socios").get(0).get("capitalAportado"));   // 200 + 30 de interés que se le debía (v2.5)
         assertEquals("TERMINADO", get("/api/prestamos/" + original, roxana).json.get("resumen").get("estado").asString());
         assertEquals(refis + 1, jdbc.queryForObject("SELECT COUNT(*) FROM refinanciamiento", Integer.class));
     }
@@ -524,6 +529,51 @@ class PrestamosIntegracionTest {
         assertEquals(401, get("/api/prestamos", jhon).estado);
         assertEquals(401, get("/api/prestamos", otro).estado);
         assertEquals(200, login("jhon@prestamos.local", "Jhon2026xx").estado);
+    }
+
+    @Test @Order(18)
+    void alRefinanciarElInteresPendienteDelSocioPasaASuCapital() throws Exception {
+        long cliente = crearCliente(roxana, "Gloria", null);
+        Respuesta r = post("/api/prestamos", roxana, """
+                {"idCliente": %d, "capitalTotal": 1000, "tasaCliente": 0.15,
+                 "fechaDesembolso": "%s", "fechaPrimerCobro": "%s",
+                 "socios": [{"idSocio": 4, "capitalAportado": 400}]}"""
+                .formatted(cliente, HOY.minusMonths(1), HOY));
+        assertEquals(201, r.estado, r.texto);
+        long original = r.json.get("resumen").get("idPrestamo").asLong();
+        // El cliente paga el interés del mes (150), pero Roxana todavía no le paga a Jasmín sus 60 (400 × 15 %)
+        assertEquals(201, post("/api/prestamos/" + original + "/pagos", roxana, "{\"monto\": 150}").estado);
+        BigDecimal pagadoAntes = get("/api/reportes/mensual", roxana).json.get("interesPagadoASocios").decimalValue();
+
+        Respuesta refi = post("/api/prestamos/" + original + "/refinanciar", roxana, "{\"motivo\": \"Más plazo\"}");
+        assertEquals(201, refi.estado, refi.texto);
+        JsonNode nuevo = refi.json;
+        long idNuevo = nuevo.get("resumen").get("idPrestamo").asLong();
+        // El capital del nuevo no cambia (solo el capital pendiente, 1000): baja la parte propia de Roxana
+        assertDecimal("1000.00", nuevo.get("resumen").get("capitalTotal"));
+        assertDecimal("460.00", nuevo.get("socios").get(0).get("capitalAportado"));   // 400 + 60
+        assertDecimal("540.00", nuevo.get("resumen").get("capitalPropioTitular"));
+        assertDecimal("60.00", nuevo.get("vieneDe").get("interesSociosCapitalizado"));
+        JsonNode linea = nuevo.get("interesSociosCapitalizado").get(0);
+        assertEquals("JA", linea.get("socioCodigo").asString());
+        assertDecimal("60.00", linea.get("monto"));
+
+        // En el original esa deuda queda saldada como "pasó a capital", no como dinero cobrado por Jasmín
+        JsonNode viejo = get("/api/prestamos/" + original, roxana).json;
+        boolean marcada = false;
+        for (JsonNode o : viejo.get("obligaciones")) {
+            if ("INTERES_MENSUAL".equals(o.get("origen").asString()) && "LIQUIDADA".equals(o.get("estado").asString())) {
+                assertEquals(idNuevo, o.get("capitalizadoEnPrestamo").asLong());
+                marcada = true;
+            }
+            assertNotEquals("PENDIENTE", o.get("estado").asString(), o.toString());
+        }
+        assertTrue(marcada, viejo.get("obligaciones").toString());
+        assertDecimal("400.00", viejo.get("socios").get(0).get("cobradoAlTitular"));   // solo el capital, sin los 60
+        // "Ganancia en caja": esos 60 no son interés pagado al socio en el mes
+        assertDecimal(pagadoAntes.toPlainString(), get("/api/reportes/mensual", roxana).json.get("interesPagadoASocios"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM log_auditoria WHERE accion = 'CAPITALIZAR_INTERES_SOCIO' AND id_entidad = ?", Integer.class, idNuevo));
     }
 
     // ------------------------------------------------------------------ ayudas

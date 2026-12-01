@@ -1,4 +1,4 @@
-# Guía de instalación y operación · versión 2.4
+# Guía de instalación y operación · versión 2.5
 
 Esta guía deja el sistema funcionando como una aplicación de empresa: una sola dirección
 (`http://IP-DE-LA-PC:8080`), claves propias de base de datos, respaldo diario y documentos PDF
@@ -28,7 +28,7 @@ La actualización no borra nada. Agrega el tope de la mora, la validación del p
 los permisos de liquidación, el devengo con registro de errores y los datos de la empresa.
 Se puede ejecutar dos veces sin problema.
 
-### Actualizar de 2.1 a 2.4 (conserva los datos)
+### Actualizar de 2.1 a 2.5 (conserva los datos)
 
 Con MariaDB encendido y **después de un respaldo** (`scripts\respaldo.bat`), ejecute en orden los que
 falten (todos se pueden repetir sin problema; la versión actual sale en *Administración > Sistema*):
@@ -37,9 +37,10 @@ falten (todos se pueden repetir sin problema; la versión actual sale en *Admini
 C:\xampp\mysql\bin\mysql -u root < "database_v2\04_interes_por_dias.sql"
 C:\xampp\mysql\bin\mysql -u root < "database_v2\05_refinanciamiento.sql"
 C:\xampp\mysql\bin\mysql -u root < "database_v2\06_mejoras_auditoria.sql"
+C:\xampp\mysql\bin\mysql -u root < "database_v2\07_interes_socios_refinanciado.sql"
 ```
 
-Luego reinicie el backend (`scripts\iniciar.bat`). El backend 2.4 necesita la base 2.4 (usa
+Luego reinicie el backend (`scripts\iniciar.bat`). El backend 2.5 necesita la base 2.5 (usa
 `sp_registrar_pago_clave` y `sp_refinanciar_prestamo`).
 
 > **Ojo:** `00_script_unico_prestamos.sql` **borra y recrea** la base. Ahora se niega a correr si
@@ -116,7 +117,7 @@ dispositivos de la familia. Si usa esta vía, puede limitar el backend a la PC c
 | Respaldo | Tarea diaria que corre al encender si se perdió la hora; verificación del archivo; registro `respaldo.log`. En el servidor, copia opcional fuera (rclone a OCI Object Storage) y cifrado con gpg. |
 | Ingreso | El bloqueo por intentos fallidos es por **usuario + equipo** (IP), con espera de 1, 2, 4, 8 y hasta 15 minutos. Un extraño ya no puede bloquear a un familiar. Se mantiene el límite general por IP. |
 | Mora | Parámetro **Factor de mora** (`TASA_MORA_FACTOR`, por defecto 1 = sin cambios) en *Administración > Sistema*. |
-| Refinanciar | Se hace en una sola transacción de la base: si algo falla no queda nada a medias. |
+| Refinanciar | Se hace en una sola transacción de la base: si algo falla no queda nada a medias. **v2.5:** el interés que el titular aún debía a cada socio pasa a su capital en el préstamo nuevo (el capital total no cambia; baja la parte propia del titular). El detalle muestra "Socio: S/ X de interés pendiente pasó a su capital" y ese interés no cuenta como pagado en efectivo. |
 | Reporte mensual | Para cada familiar muestra la **ganancia en caja** (interés cobrado − interés que pagó a sus socios + lo que cobró como socio, según lo marcado como pagado en el mes) y, aparte, la ganancia contando el interés generado para socios. También el excedente devuelto. |
 | Excedente | Si el cliente pagó de más, el préstamo lo avisa y tiene **Devolver excedente** (monto, fecha, motivo; queda en el historial y en el reporte). |
 | Pagos | Cada formulario de pago lleva una clave única: si el envío llega dos veces (doble toque, sin señal), se registra una sola vez. Debajo de la fecha se ve escrita en palabras ("sábado 28 de noviembre"). |

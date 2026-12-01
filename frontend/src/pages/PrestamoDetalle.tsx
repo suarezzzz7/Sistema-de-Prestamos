@@ -37,7 +37,7 @@ export function PrestamoDetalle() {
       </>
     )
 
-  const { resumen: p, socios, periodos, pagos, obligaciones, historial, refinanciadoA, vieneDe, cambios, excedente } = q.data
+  const { resumen: p, socios, periodos, pagos, obligaciones, historial, refinanciadoA, vieneDe, cambios, excedente, interesSociosCapitalizado } = q.data
   const activo = p.estado === 'ACTIVO'
   const operar = p.puedoOperar && activo
   const pagosVigentes = pagos.filter((x) => x.estado !== 'ANULADO')
@@ -98,6 +98,16 @@ export function PrestamoDetalle() {
             {vieneDe.montoAdicional > 0 ? ` + dinero nuevo ${dinero(vieneDe.montoAdicional)}` : ''}
             {vieneDe.tasaNueva !== vieneDe.tasaAnterior ? `, tasa de ${tasa(vieneDe.tasaAnterior)} a ${tasa(vieneDe.tasaNueva)}` : ''}.
           </p>
+        )}
+        {interesSociosCapitalizado?.length > 0 && (refinanciadoA || vieneDe) && (
+          <div className="aviso num">
+            {interesSociosCapitalizado.map((s) => (
+              <p key={s.socioCodigo}>
+                {nombre(s.socioCodigo)}: {dinero(s.monto)} de interés pendiente pasó a su capital
+                {vieneDe ? ' en este préstamo' : ` en el préstamo #${refinanciadoA?.idPrestamoNuevo}`} (no se le pagó en efectivo).
+              </p>
+            ))}
+          </div>
         )}
 
         {hayExcedente && (
@@ -372,6 +382,7 @@ export function PrestamoDetalle() {
                       {dinero(o.monto)}
                       <small>
                         {o.estado === 'PENDIENTE' ? 'Pendiente'
+                          : o.estado === 'LIQUIDADA' && o.capitalizadoEnPrestamo ? `Pasó a su capital en el #${o.capitalizadoEnPrestamo}`
                           : o.estado === 'LIQUIDADA' && refinanciadoA && o.origen === 'DEVOLUCION_CAPITAL' && o.fechaGeneracion === refinanciadoA.fecha
                             ? `Sigue prestado en el #${refinanciadoA.idPrestamoNuevo}`
                           : o.estado === 'LIQUIDADA' ? `Pagado ${fecha(o.fechaLiquidacion)}` : 'Anulada'}

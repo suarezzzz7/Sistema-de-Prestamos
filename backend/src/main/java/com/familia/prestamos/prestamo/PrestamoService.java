@@ -73,9 +73,12 @@ public class PrestamoService {
 
     public PrestamoDetalle detalle(long id, UsuarioActual yo) {
         PrestamoResumen r = resumen(id, yo);
+        Refinanciamiento a = repo.refinanciadoA(id).orElse(null);
+        Refinanciamiento de = repo.vieneDe(id).orElse(null);
+        Refinanciamiento refi = de != null ? de : a;
         return new PrestamoDetalle(r, repo.socios(id), repo.periodos(id), repo.pagos(id), repo.obligaciones(id),
-                repo.historial(id), repo.refinanciadoA(id).orElse(null), repo.vieneDe(id).orElse(null),
-                yo.esAdmin() ? cambios.dePrestamo(id) : List.of(), repo.excedente(id));
+                repo.historial(id), a, de, yo.esAdmin() ? cambios.dePrestamo(id) : List.of(), repo.excedente(id),
+                refi == null ? List.of() : repo.interesSociosCapitalizado(refi.idRefinanciamiento()));
     }
 
     public Cotizacion cotizar(long id, LocalDate fecha, UsuarioActual yo) {
@@ -355,12 +358,27 @@ public class PrestamoService {
         BigDecimal capitalNuevo = cierre.add(adicional);
         BigDecimal interesCapitalizado = cierre.subtract(c.capitalPendiente()).max(BigDecimal.ZERO);
 
-        // Los socios siguen con el capital que tienen hoy en el préstamo: su tasa no puede superar la nueva (RS-06).
+        // Los socios siguen con el capital que tienen hoy en el préstamo más el interés que el titular aún les
+        // debe (v2.5: pasa a su capital). Su tasa no puede superar la nueva (RS-06) y entre todos no pueden
+        // superar el capital del préstamo nuevo.
+        Map<Long, BigDecimal> interesSocios = repo.interesPendienteSocios(id);
+        BigDecimal aportes = BigDecimal.ZERO;
+        BigDecimal interesSociosTotal = BigDecimal.ZERO;
         for (Fondeo f : repo.socios(id)) {
-            if (f.capitalEnPrestamo().signum() > 0 && f.tasaSocio().compareTo(tasaNueva) > 0) {
+            BigDecimal interes = interesSocios.getOrDefault(f.idFondeo(), BigDecimal.ZERO);
+            if (f.capitalEnPrestamo().signum() <= 0 && interes.signum() <= 0) continue;
+            if (f.tasaSocio().compareTo(tasaNueva) > 0) {
                 throw new ReglaNegocioException("La tasa nueva no puede ser menor que la del socio " + f.socioCodigo()
                         + " (" + f.tasaSocio().movePointRight(2).stripTrailingZeros().toPlainString() + " %).");
             }
+            aportes = aportes.add(f.capitalEnPrestamo()).add(interes);
+            interesSociosTotal = interesSociosTotal.add(interes);
+        }
+        if (aportes.compareTo(capitalNuevo) > 0) {
+            throw new ReglaNegocioException("Los socios tendrían S/ " + aportes.toPlainString() + " en el préstamo nuevo (su capital más "
+                    + "S/ " + interesSociosTotal.toPlainString() + " de interés que se les debe), más que su capital de S/ "
+                    + capitalNuevo.toPlainString() + ". Pague antes ese interés a los socios en Cuentas familiares, "
+                    + "o entregue más dinero adicional.");
         }
         Boolean clienteActivo = jdbc.queryForObject("SELECT activo FROM cliente WHERE id_cliente = ?", Boolean.class, o.idCliente());
         if (!Boolean.TRUE.equals(clienteActivo)) {
@@ -378,6 +396,7 @@ public class PrestamoService {
         det.put("capital_anterior", c.capitalPendiente());
         det.put("interes_capitalizado", interesCapitalizado);
         det.put("monto_adicional", adicional);
+        det.put("interes_socios_capitalizado", interesSociosTotal);
         det.put("tasa_nueva", tasaNueva);
         det.put("motivo", motivo);
         bitacora.registrar(yo.id(), "REFINANCIAR_PRESTAMO", "prestamo", id, det);

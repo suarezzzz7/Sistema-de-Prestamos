@@ -16,6 +16,8 @@
 --   * Devolver excedente: tabla devolucion_excedente (lo que el cliente pagó de más y se le devolvió).
 --
 -- Uso:  mysql -u root < "database_v2/06_mejoras_auditoria.sql"   (o phpMyAdmin > Importar)
+-- OJO: si la base ya tiene la v2.5, después de este ejecute también 07_interes_socios_refinanciado.sql
+-- (07 redefine sp_refinanciar_prestamo; correr solo el 06 lo dejaría como en la v2.4).
 -- =====================================================================
 USE prestamos_familiar;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
